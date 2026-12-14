@@ -5,6 +5,7 @@ import es.dam.controlparental.dto.*;
 import es.dam.controlparental.exception.*;
 import es.dam.controlparental.model.*;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -18,11 +19,16 @@ public class OpcionService {
     }
     public OpcionRespuestaDto crear(long idPregunta, OpcionCrearDto datos) {
         if (datos == null) throw new SolicitudInvalidaException("Faltan datos");
-        preguntaDao.buscarPorId(idPregunta).orElseThrow(() -> new NoEncontradoException("Pregunta no encontrado"));
         comprobarEditable(idPregunta);
         if (datos.esCorrecta() == null) throw new SolicitudInvalidaException("Indica si la opción es correcta");
-        try { return aRespuesta(dao.insertar(new Opcion(null, idPregunta, texto(datos.texto(), 255), Boolean.TRUE.equals(datos.esCorrecta())))); }
-        catch (DuplicateKeyException e) { throw new ConflictoException("Ya existe un registro incompatible"); }
+        String texto = TextoRepositorio.obligatorio(datos.texto(), 255);
+        try {
+            return aRespuesta(dao.insertar(new Opcion(null, idPregunta, texto, datos.esCorrecta())));
+        } catch (DuplicateKeyException e) {
+            throw new ConflictoException("Ya existe un registro incompatible");
+        } catch (DataIntegrityViolationException e) {
+            throw ClaveForanea.padreNoEncontrado(e, "Pregunta no encontrada");
+        }
     }
     public List<OpcionRespuestaDto> listarPorPregunta(long idPregunta) {
         preguntaDao.buscarPorId(idPregunta).orElseThrow(() -> new NoEncontradoException("Pregunta no encontrado"));
@@ -34,8 +40,11 @@ public class OpcionService {
         Opcion actual = buscar(id);
         comprobarEditable(actual.getIdPregunta());
         if (datos.esCorrecta() == null) throw new SolicitudInvalidaException("Indica si la opción es correcta");
+        String texto = TextoRepositorio.obligatorio(datos.texto(), 255);
         try {
-            if (dao.actualizar(id, texto(datos.texto(), 255), Boolean.TRUE.equals(datos.esCorrecta())) == 0) throw new NoEncontradoException("Opcion no encontrado");
+            if (dao.actualizar(id, texto, datos.esCorrecta()) == 0) {
+                throw new NoEncontradoException("Opcion no encontrado");
+            }
         } catch (DuplicateKeyException e) { throw new ConflictoException("Ya existe un registro incompatible"); }
         return obtener(id);
     }
@@ -50,12 +59,6 @@ public class OpcionService {
         if ("GENERAL".equals(pregunta.getTipo())) throw new SolicitudInvalidaException("Las opciones IA no se modifican por esta API");
     }
 
-    private String texto(String valor, int max) {
-        if (valor == null || valor.isBlank()) throw new SolicitudInvalidaException("El texto es obligatorio");
-        String limpio = valor.trim();
-        if (max > 0 && limpio.length() > max) throw new SolicitudInvalidaException("Texto demasiado largo");
-        return limpio;
-    }
     private OpcionRespuestaDto aRespuesta(Opcion modelo) {
         return new OpcionRespuestaDto(modelo.getId(), modelo.getIdPregunta(), modelo.getTexto(), modelo.getEsCorrecta());
     }
