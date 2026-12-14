@@ -1,5 +1,6 @@
 package es.dam.controlparental.service;
 
+import es.dam.controlparental.dao.ConfiguracionDao;
 import es.dam.controlparental.dao.MenorDao;
 import es.dam.controlparental.dao.TutorDao;
 import es.dam.controlparental.dto.MenorActualizarDto;
@@ -22,10 +23,12 @@ public class MenorService {
 
     private final MenorDao menorDao;
     private final TutorDao tutorDao;
+    private final ConfiguracionDao configuracionDao;
 
-    public MenorService(MenorDao menorDao, TutorDao tutorDao) {
+    public MenorService(MenorDao menorDao, TutorDao tutorDao, ConfiguracionDao configuracionDao) {
         this.menorDao = menorDao;
         this.tutorDao = tutorDao;
+        this.configuracionDao = configuracionDao;
     }
 
     public MenorRespuestaDto crear(long idTutor, MenorCrearDto datos) {
@@ -40,12 +43,16 @@ public class MenorService {
             throw new ConflictoException("Este tutor ya tiene un menor con ese nombre");
         }
         Menor nuevo = new Menor(null, idTutor, nombre, edad, null);
+        Menor creado;
         try {
-            return aRespuesta(menorDao.insertar(nuevo));
+            creado = menorDao.insertar(nuevo);
         } catch (DuplicateKeyException e) {
             // Por si otro menor igual se cuela entre la comprobación y el insert.
             throw new ConflictoException("Este tutor ya tiene un menor con ese nombre");
         }
+        // Cada menor nace con su configuración por defecto.
+        configuracionDao.crearPorDefecto(creado.getId());
+        return aRespuesta(creado);
     }
 
     public List<MenorRespuestaDto> listarPorTutor(long idTutor) {
