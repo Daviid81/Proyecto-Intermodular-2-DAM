@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import es.dam.controlparental.dao.ConfiguracionDao;
 import es.dam.controlparental.dao.MenorDao;
 import es.dam.controlparental.dao.TutorDao;
 import es.dam.controlparental.dto.MenorActualizarDto;
@@ -26,13 +27,15 @@ import org.junit.jupiter.api.Test;
 class MenorServiceTest {
     private MenorDao menorDao;
     private TutorDao tutorDao;
+    private ConfiguracionDao configuracionDao;
     private MenorService servicio;
 
     @BeforeEach
     void preparar() {
         menorDao = mock(MenorDao.class);
         tutorDao = mock(TutorDao.class);
-        servicio = new MenorService(menorDao, tutorDao);
+        configuracionDao = mock(ConfiguracionDao.class);
+        servicio = new MenorService(menorDao, tutorDao, configuracionDao);
     }
 
     private void tutorExiste(long id) {
@@ -55,6 +58,20 @@ class MenorServiceTest {
         assertEquals(1L, respuesta.idTutor());
         assertEquals("Lucas", respuesta.nombre());
         assertEquals(13, respuesta.edad());
+    }
+
+    @Test
+    void crearMenorCreaSuConfiguracionPorDefecto() {
+        tutorExiste(1L);
+        when(menorDao.insertar(any(Menor.class))).thenAnswer(inv -> {
+            Menor m = inv.getArgument(0);
+            m.setId(10L);
+            return m;
+        });
+
+        servicio.crear(1L, new MenorCrearDto("Lucas", 13));
+
+        verify(configuracionDao).crearPorDefecto(10L);
     }
 
     @Test
