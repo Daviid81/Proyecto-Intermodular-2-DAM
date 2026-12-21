@@ -1,11 +1,14 @@
 package es.dam.controlparental.controller;
 
 import es.dam.controlparental.dto.TutorActualizarDto;
-import es.dam.controlparental.dto.TutorLoginDto;
+import es.dam.controlparental.dto.TutorFirebaseLoginDto;
 import es.dam.controlparental.dto.TutorRegistroDto;
 import es.dam.controlparental.dto.TutorRespuestaDto;
+import es.dam.controlparental.entidad.FamiliaEntidad;
+import es.dam.controlparental.service.ServicioIdentidadTutor;
 import es.dam.controlparental.service.TutorService;
 import java.util.List;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/tutores")
 public class TutorController {
     private final TutorService servicio;
+    private final ServicioIdentidadTutor servicioIdentidad;
 
-    public TutorController(TutorService servicio) {
+    public TutorController(TutorService servicio, ServicioIdentidadTutor servicioIdentidad) {
         this.servicio = servicio;
+        this.servicioIdentidad = servicioIdentidad;
     }
 
     @PostMapping
@@ -32,8 +37,13 @@ public class TutorController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<TutorRespuestaDto> login(@RequestBody TutorLoginDto datos) {
-        return ResponseEntity.ok(servicio.login(datos));
+    public ResponseEntity<TutorRespuestaDto> login(@Valid @RequestBody TutorFirebaseLoginDto datos) {
+        FamiliaEntidad familia = servicioIdentidad.autenticar(datos.idToken());
+        return ResponseEntity.ok(new TutorRespuestaDto(
+                familia.getId(),
+                familia.getUsuario(),
+                familia.getEmail(),
+                familia.getCreadoEn()));
     }
 
     @GetMapping
